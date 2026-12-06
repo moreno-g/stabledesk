@@ -1,4 +1,4 @@
-// Weekly reports — dated, frozen publications at /reports.
+// Reports — dated, frozen publications at /reports: one per week, and one per calendar month.
 //
 // A report is the opposite of a page. A page shows the chain now; a report records what the chain did
 // in a stated week and is not edited after it ships. So its figures are written into its file rather
@@ -18,10 +18,25 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 
 export const NETWORK_LABELS = { 5042: 'Arc mainnet', 5042002: 'Arc testnet' };
 
-// Newest first. The window is seven complete UTC days, both ends inclusive, and the slug is its last
-// day. The rule for picking it is fixed — the last seven complete days before publication — so a week
-// is never chosen for how it reads.
+// Newest first, by the last day of the window. Either window is fixed by a rule, so none is ever chosen
+// for how it reads:
+//   - a week (the default) is seven complete UTC days, both ends inclusive: the last seven before
+//     publication. Its slug is its last day, YYYY-MM-DD.
+//   - a month (period: 'month') is a calendar month, every one of its UTC days, published in the month
+//     after it. Its slug is the month, YYYY-MM.
 export const REPORTS = [
+  {
+    slug: '2026-11',
+    period: 'month',
+    from: '2026-11-01',
+    to: '2026-11-30',
+    published: '2026-12-06',
+    chainId: 5042,
+    title: 'USDC supply on Arc grew 61.6% in November; raw volume rose 108.4%, adjusted volume fell 11.0%',
+    summary: 'USDC supply on Arc mainnet went from 1,086.0M to 1,754.9M in November, up 668.8M, every daily close checked against totalSupply() on chain. '
+      + 'CCTP brought in a net 1,841.5M and Circle Gateway took out a net 1,570.9M; organic issuance netted 398.2M. '
+      + 'Raw volume rose 108.4% to 28,672.5M, real volume rose 16.8% and adjusted volume fell 11.0%: three measures, three different months.',
+  },
   {
     slug: '2026-11-05',
     from: '2026-10-30',
@@ -39,17 +54,23 @@ export const reportBySlug = (slug) => REPORTS.find((r) => r.slug === slug) || nu
 export const networkLabel = (r) => NETWORK_LABELS[r.chainId] || null;
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec'];
+const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const parts = (iso) => { const [y, m, d] = iso.split('-').map(Number); return { y, m, d }; };
 const fmtDay = (iso) => { const { y, m, d } = parts(iso); return `${d} ${MONTHS[m - 1]} ${y}`; };
 
-// "23–29 Oct 2026", or "28 Sept – 4 Oct 2026" when the week crosses a month.
+export const isMonthly = (r) => r.period === 'month';
+
+// "23–29 Oct 2026", or "28 Sept – 4 Oct 2026" when the week crosses a month; "November 2026" for a month.
 export function windowLabel(r) {
+  if (isMonthly(r)) { const { y, m } = parts(r.from); return `${MONTHS_LONG[m - 1]} ${y}`; }
   const a = parts(r.from), b = parts(r.to);
   if (a.y === b.y && a.m === b.m) return `${a.d}–${b.d} ${MONTHS[b.m - 1]} ${b.y}`;
   if (a.y === b.y) return `${a.d} ${MONTHS[a.m - 1]} – ${b.d} ${MONTHS[b.m - 1]} ${b.y}`;
   return `${fmtDay(r.from)} – ${fmtDay(r.to)}`;
 }
 export const publishedLabel = (r) => fmtDay(r.published);
+// The phrase under a report's title: "Week of 30 Oct – 5 Nov 2026" or "Month of November 2026".
+export const windowPhrase = (r) => `${isMonthly(r) ? 'Month' : 'Week'} of ${windowLabel(r)}`;
 
 const bodies = new Map();
 export async function reportBody(r) {

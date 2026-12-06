@@ -18,7 +18,7 @@ import * as chainuptime from './chainuptime.js';
 import * as whalewatch from './whalewatch.js';
 import { search } from './search.js';
 import { CATEGORIES, PROTOCOLS, protocolById } from './protocols.js';
-import { REPORTS, reportBySlug, reportBody, networkLabel, windowLabel, publishedLabel, indexBody, jsonLd } from './reports.js';
+import { REPORTS, reportBySlug, reportBody, networkLabel, windowLabel, windowPhrase, publishedLabel, indexBody, jsonLd } from './reports.js';
 import { fillTemplate } from './template.js';
 import { csvResponse, PROTOCOL_COLUMNS, CANDIDATE_COLUMNS } from './csv.js';
 import { getLabel } from './labels.js';
@@ -584,28 +584,28 @@ async function handle(req, res) {
   if (path === '/entities' || path === '/entities.html') return serveFile(req, res, 'entities.html');
   if (path === '/ecosystem' || path === '/ecosystem.html') return serveFile(req, res, 'ecosystem.html');
 
-  // ---- weekly reports: dated and frozen, one indexable page each (see reports.js) ----
+  // ---- reports, weekly and monthly: dated and frozen, one indexable page each (see reports.js) ----
   // The network on these pages is the one each report was measured on, not the active profile.
   if (path === '/reports' || path === '/reports/') {
     return serveTemplated(req, res, 'report.html', 'index', {
-      TITLE: 'Weekly reports — USDC on Arc, measured · Stabledesk',
-      DESCRIPTION: 'One dated report a week on stablecoins on Arc: supply checked on-chain, cross-chain flows, '
+      TITLE: 'Reports — USDC on Arc, measured · Stabledesk',
+      DESCRIPTION: 'Dated reports on stablecoins on Arc, one a week and one a month: supply checked on-chain, cross-chain flows, '
         + 'and volume under three published measures. Volumes and flows reproducible from the public API, supply from the chain.',
       CANONICAL: 'https://stabledesk.xyz/reports',
       OG_TYPE: 'website',
-      OG_TITLE: 'Weekly reports · Stabledesk',
-      OG_DESC: 'Stablecoins on Arc, one dated week at a time — every figure dated and sourced.',
+      OG_TITLE: 'Reports · Stabledesk',
+      OG_DESC: 'Stablecoins on Arc, one dated week or month at a time — every figure dated and sourced.',
       ROBOTS: 'index, follow',
-      H1: 'Weekly reports',
+      H1: 'Reports',
     }, {
       JSONLD: jsonLd(SITE_ORIGIN),
       CRUMB: '<a href="/">← Terminal</a>',
-      SUB: 'One week of stablecoins on Arc per report: seven complete UTC days, the last seven before publication. '
-        + 'Figures are frozen when a report ships; definitions are on <a href="/methodology">/methodology</a>.',
+      SUB: 'Stablecoins on Arc, one window per report: a week of seven complete UTC days, the last seven before publication, '
+        + 'or a calendar month, published after it ends. Figures are frozen when a report ships; definitions are on <a href="/methodology">/methodology</a>.',
       BODY: indexBody(),
     });
   }
-  const reportMatch = /^\/reports\/(\d{4}-\d{2}-\d{2})$/.exec(path);
+  const reportMatch = /^\/reports\/(\d{4}-\d{2}(?:-\d{2})?)$/.exec(path);
   if (reportMatch) {
     const r = reportBySlug(reportMatch[1]);
     const body = r && await reportBody(r);
@@ -623,7 +623,7 @@ async function handle(req, res) {
     }, {
       JSONLD: jsonLd(SITE_ORIGIN, r),
       CRUMB: '<a href="/reports">← Reports</a>',
-      SUB: `<span class="badge">${net} · chain ${r.chainId}</span> Week of ${windowLabel(r)}, UTC · published ${publishedLabel(r)}`,
+      SUB: `<span class="badge">${net} · chain ${r.chainId}</span> ${windowPhrase(r)}, UTC · published ${publishedLabel(r)}`,
       BODY: body,
     });
   }
