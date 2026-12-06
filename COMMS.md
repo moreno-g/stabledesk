@@ -173,10 +173,15 @@ value; use it to keep cadence between the other two, never as the main output.
 
 ## Automatic publication
 
-Until 30 October 2026 every post was manual. That did not scale: a measurement site has a figure to
-publish every day, and a person retyping it is the slowest and least checkable step in the chain. So
-one format now publishes itself — **the daily post** — and the rules above are enforced by code
+Every post so far has been manual. That does not scale: a measurement site has a figure to publish
+every day, and a person retyping it is the slowest and least checkable step in the chain. So one
+format is built to publish itself — **the daily post** — with the rules above enforced by code
 instead of by a person reading before sending.
+
+**Status: built, not switched on.** The code was written on 31 October 2026 but only merged on
+6 December 2026; until then this section described it as live, and it was not. Since 6 December it
+runs every night and sends the post, with the guards' verdict, to Telegram only. It reaches X the day
+`X_POSTING_ENABLED=true` is set and the X credentials exist, and this line changes in the same commit.
 
 What makes it publishable without a reader, all in `stabledesk-brief` (`posts.js`, tested):
 
@@ -200,9 +205,9 @@ which is the split *Replies* already describes: the brand account measures, the 
 
 | Channel | Gate |
 |---|---|
-| [@getStabledesk](https://x.com/getStabledesk) | The daily post: automatic, behind the guards above. Everything else manual, with this file as the gate. Data replies only — see *Replies* above. |
+| [@getStabledesk](https://x.com/getStabledesk) | Manual, with this file as the gate, until the daily post is switched on (see *Automatic publication*); then that one post is automatic, behind its guards. Data replies only — see *Replies* above. |
 | [@morenog_dev](https://x.com/morenog_dev) | Manual. Conversation and replies. Same network rule, no exception for being a person. |
-| `stabledesk-brief` | Drafts the figures to Telegram, and publishes the daily post to X when every guard passes. Nothing else goes to X from it. |
+| `stabledesk-brief` | Drafts the figures to Telegram, and composes the daily post each night. Until `X_POSTING_ENABLED=true` the post goes to Telegram only; after, it goes to X when every guard passes. Nothing else goes to X from it. |
 | Whale posts (Telegram) | `WHALEWATCH_ENABLED=true` — off by default, so a deploy can never start publishing as a side effect. |
 | README + `/methodology` | Ship-gated. Changed in the same commit as the behaviour they describe. |
 | Grant applications | Same rule as posts. The traction figure is the measured one or it is absent. |
