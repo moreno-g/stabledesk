@@ -2950,24 +2950,36 @@ test('the privacy page is served, linked from every footer, and its storage clai
   }
 });
 
-// ---- weekly reports (reports.js, /reports) ----
+// ---- reports, weekly and monthly (reports.js, /reports) ----
 // A report is a dated record, not a live page: its figures are frozen in its file and its network is
-// the one it was measured on. These pin what makes it checkable — a fixed seven-day window that had
-// ended before publication, a network label derived from a known chain id and written next to the
-// figures, and a body that actually ships in the image.
-test('every weekly report is a complete seven-day UTC window on a known network, and its body ships', async () => {
-  const { REPORTS, networkLabel, windowLabel, jsonLd } = await import('../reports.js');
+// the one it was measured on. These pin what makes it checkable — a window fixed by a rule (the last
+// seven complete UTC days, or a whole calendar month) that had ended before publication, a network
+// label derived from a known chain id and written next to the figures, and a body that actually ships
+// in the image.
+test('every report is a complete UTC week or calendar month on a known network, and its body ships', async () => {
+  const { REPORTS, networkLabel, windowLabel, windowPhrase, jsonLd } = await import('../reports.js');
   assert.ok(REPORTS.length > 0);
   const ISO = /^\d{4}-\d{2}-\d{2}$/;
   const slugs = new Set();
   let previous = null;
   for (const r of REPORTS) {
     for (const k of ['from', 'to', 'published']) assert.match(r[k], ISO, `${r.slug}.${k}`);
-    assert.equal(r.slug, r.to, 'the slug is the last day of the window');
-    assert.equal(Date.parse(r.to) - Date.parse(r.from), 6 * 86400e3, `${r.slug}: seven days, both ends inclusive`);
-    // The rule that keeps a week from being picked for how it reads: the last seven complete UTC days
-    // before publication, so a report published later is a different week, not the same one redated.
-    assert.equal(Date.parse(r.published) - Date.parse(r.to), 86400e3, `${r.slug}: the window is the last seven complete UTC days before publication`);
+    assert.ok([undefined, 'month'].includes(r.period), `${r.slug}: a week (no period) or a month`);
+    if (r.period === 'month') {
+      // A calendar month, every day of it, published in the month after it: the month is fixed by the
+      // calendar, so it cannot be picked for how it reads, and it cannot ship before it has ended.
+      const [y, m] = r.from.split('-').map(Number);
+      assert.equal(r.slug, r.from.slice(0, 7), 'a monthly slug is its month');
+      assert.equal(r.from, `${r.slug}-01`, `${r.slug}: from the first day of the month`);
+      assert.equal(r.to, new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10), `${r.slug}: to its last day`);
+      assert.equal(r.published.slice(0, 7), new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 7), `${r.slug}: published in the month after it`);
+    } else {
+      assert.equal(r.slug, r.to, 'the slug is the last day of the window');
+      assert.equal(Date.parse(r.to) - Date.parse(r.from), 6 * 86400e3, `${r.slug}: seven days, both ends inclusive`);
+      // The rule that keeps a week from being picked for how it reads: the last seven complete UTC days
+      // before publication, so a report published later is a different week, not the same one redated.
+      assert.equal(Date.parse(r.published) - Date.parse(r.to), 86400e3, `${r.slug}: the window is the last seven complete UTC days before publication`);
+    }
     assert.ok(!slugs.has(r.slug), `${r.slug} listed twice`); slugs.add(r.slug);
     if (previous) assert.ok(r.to < previous, 'newest first');
     previous = r.to;
@@ -2993,6 +3005,9 @@ test('every weekly report is a complete seven-day UTC window on a known network,
   assert.equal(windowLabel({ from: '2026-10-23', to: '2026-10-29' }), '23–29 Oct 2026');
   assert.equal(windowLabel({ from: '2026-09-28', to: '2026-10-04' }), '28 Sept – 4 Oct 2026');
   assert.equal(windowLabel({ from: '2026-12-28', to: '2027-01-03' }), '28 Dec 2026 – 3 Jan 2027');
+  assert.equal(windowLabel({ period: 'month', from: '2026-11-01', to: '2026-11-30' }), 'November 2026');
+  assert.equal(windowPhrase({ period: 'month', from: '2026-11-01', to: '2026-11-30' }), 'Month of November 2026');
+  assert.equal(windowPhrase({ from: '2026-10-30', to: '2026-11-05' }), 'Week of 30 Oct – 5 Nov 2026');
 
   // JSON-LD sits inside <script>, where HTML escaping does not apply: "<" must not survive raw.
   const ld = jsonLd('https://stabledesk.xyz', { ...REPORTS[0], title: '</script><script>alert(1)</script>' });
@@ -3064,6 +3079,7 @@ test('/reports serves each report under its own network, with dollar amounts int
     }
 
     assert.equal((await get('/reports/2000-01-01')).status, 404, 'an unlisted week is a real 404');
+    assert.equal((await get('/reports/2000-01')).status, 404, 'and so is an unlisted month');
     assert.equal((await get('/reports/../server.js')).status, 404);
   } finally {
     child.kill('SIGTERM');

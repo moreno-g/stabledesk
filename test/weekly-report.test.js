@@ -104,8 +104,9 @@ test('the window is the last seven complete UTC days before publication, the rul
   });
   assert.equal(reportWindow('2026-03-02').from, '2026-02-23', 'February 2026 has 28 days');
   for (const bad of ['2026-02-30', '2026-11-6', 'friday']) assert.throws(() => reportWindow(bad), /not a calendar date/);
-  // Every listed report follows it, so the generator cannot draft a week the registry would refuse.
-  for (const r of REPORTS) {
+  // Every listed weekly report follows it, so the generator cannot draft a week the registry would
+  // refuse. Monthly reports have their own rule, checked with the registry in smoke.test.js.
+  for (const r of REPORTS.filter((x) => x.period !== 'month')) {
     const w = reportWindow(r.published);
     assert.deepEqual([w.slug, w.from, w.to], [r.slug, r.from, r.to], r.slug);
   }
